@@ -1,0 +1,4 @@
+Model,n_support_class_0,n_support_class_1,total_support,support_ratio
+SVM Linear,903,893,1796,0.2138095238095238
+SVM RBF Best,974,952,1926,0.2292857142857143
+SVM RBF Overfit,6552,1848,8400,1.0

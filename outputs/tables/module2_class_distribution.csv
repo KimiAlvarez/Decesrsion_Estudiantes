@@ -1,0 +1,4 @@
+Variant,Class_0_NoDropout,Class_1_Dropout,Total
+Original,6552,1848,8400
+Jittering,6552,3603,10155
+SMOTE,6552,3603,10155

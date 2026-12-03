@@ -1,0 +1,12 @@
+key,value
+schema,local_alternate
+target_multiclass,ADAPTADO: Dropout(0)=dropout==1; Enrolled(1)=dropout==0 & final_gpa<3.0; Graduate(2)=dropout==0 & final_gpa>=3.0 (dataset local no incluye Target oficial)
+target_binary,"dropout: 1=Dropout, 0=No Dropout"
+target_regression,final_gpa (adaptado; enunciado original pide Curricular units 2nd sem (grade))
+leakage_note,Se excluyen dropout/final_gpa de X. Para regresion de alerta temprana se excluyen tambien variables de 2do semestre.
+reg_excluded_sem2_cols,sem2_gpa
+split_strategy,"particion maestra unica 70%/15%/15%, estratificada por dropout x mediana(final_gpa), random_state=42"
+n_rows,12000
+n_cols,23
+null_cells,0
+dropped_id_cols_multi,student_id

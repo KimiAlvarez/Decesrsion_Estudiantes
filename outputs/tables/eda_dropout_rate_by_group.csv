@@ -1,0 +1,20 @@
+group,value,dropout_rate_pct,n
+program,Natural Sciences,19.68,869
+program,Law,20.75,453
+program,Education,21.25,753
+program,Business,21.72,1469
+program,Arts & Humanities,22.04,1012
+program,Engineering,22.82,1126
+program,Computer Science,22.91,1497
+program,Health Sciences,23.01,1221
+gender,Non-binary,21.35,178
+gender,Male,21.72,3872
+gender,Female,22.28,4350
+international,0,21.71,7388
+international,1,24.11,1012
+first_generation,0,20.37,5887
+first_generation,1,25.83,2513
+scholarship,0,25.02,6276
+scholarship,1,13.09,2124
+tuition_debt,0,20.32,7174
+tuition_debt,1,31.81,1226
