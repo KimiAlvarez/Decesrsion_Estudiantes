@@ -11,11 +11,13 @@ import matplotlib.pyplot as plt
 from sklearn.linear_model import LogisticRegression, SGDClassifier
 from sklearn.multiclass import OneVsRestClassifier, OneVsOneClassifier
 from sklearn.metrics import confusion_matrix
+from sklearn.decomposition import PCA
 
 from .config import TABLE_DIR, FIG_DIR, RANDOM_STATE
 from .data_prep import make_preprocessor
 from .metrics import classification_metrics
-from .utils import save_table, print_header, set_plot_style
+from .logreg_gradient import LogisticRegressionGD
+from .utils import save_table, print_header, set_plot_style, plot_confusion_es
 
 
 class NumpySoftmax:
@@ -121,6 +123,33 @@ def run_module3(bundle):
         m = classification_metrics(y, log_bin.predict(X), log_bin.predict_proba(X), positive_label=1)
         m.update({"Task":"binary","Model":"LogisticRegression(Binary)","Split":split}); rows.append(m)
 
+    # Regresion logistica con gradiente explicito (NumPy): mismos datos, misma funcion de costo
+    log_gd = LogisticRegressionGD().fit(Xb_tr, yb_tr)
+    for split, X, y in [("train",Xb_tr,yb_tr),("val",Xb_va,yb_va),("test",Xb_te,yb_te)]:
+        m = classification_metrics(y, log_gd.predict(X), log_gd.predict_proba(X), positive_label=1)
+        m.update({"Task":"binary","Model":"LogisticRegression(Binary, gradiente NumPy)","Split":split}); rows.append(m)
+    # Referencia estricta: scikit-learn con tolerancia muy baja. La configuracion por defecto (tol=1e-4)
+    # se detiene antes en las direcciones casi planas que generan los atributos colineales
+    # (p. ej. gpa_momentum = sem2_gpa - sem1_gpa), por eso sus coeficientes difieren un poco.
+    log_ref = LogisticRegression(max_iter=5000, tol=1e-10, random_state=RANDOM_STATE).fit(Xb_tr, yb_tr)
+    def _perdida(w, b0): return log_gd._loss(np.asarray(w).ravel(), float(b0), Xb_tr, yb_tr.astype(float))
+    p_gd = log_gd.predict_proba(Xb_te)[:, 1]
+    gd_vs_sk = pd.DataFrame([{
+        "iteraciones_gd": log_gd.n_iter_, "tasa_aprendizaje": round(log_gd.lr_, 4), "momento_nesterov": log_gd.momentum,
+        "perdida_gd": _perdida(log_gd.coef_, log_gd.intercept_),
+        "perdida_sklearn_defecto": _perdida(log_bin.coef_, log_bin.intercept_[0]),
+        "perdida_sklearn_tol_1e-10": _perdida(log_ref.coef_, log_ref.intercept_[0]),
+        "max_dif_coef_vs_defecto": float(np.abs(log_gd.coef_ - log_bin.coef_[0]).max()),
+        "max_dif_coef_vs_tol_1e-10": float(np.abs(log_gd.coef_ - log_ref.coef_[0]).max()),
+        "max_dif_proba_test_vs_defecto": float(np.abs(p_gd - log_bin.predict_proba(Xb_te)[:, 1]).max()),
+        "max_dif_proba_test_vs_tol_1e-10": float(np.abs(p_gd - log_ref.predict_proba(Xb_te)[:, 1]).max()),
+        "acuerdo_predicciones_test": float((log_gd.predict(Xb_te) == log_bin.predict(Xb_te)).mean()),
+        "accuracy_test_gd": float((log_gd.predict(Xb_te) == yb_te).mean()),
+        "accuracy_test_sklearn": float((log_bin.predict(Xb_te) == yb_te).mean()),
+    }])
+    save_table(gd_vs_sk, TABLE_DIR/"module3_logreg_gradient_vs_sklearn.csv")
+    print(gd_vs_sk.T.to_string(header=False))
+
     sm = bundle.splits["multi"]
     pre_m = make_preprocessor(sm["X_train"], scale=True)
     Xm_tr = pre_m.fit_transform(sm["X_train"]); Xm_va = pre_m.transform(sm["X_val"]); Xm_te = pre_m.transform(sm["X_test"])
@@ -164,6 +193,36 @@ def run_module3(bundle):
     save_table(res, TABLE_DIR/"module3_classification_results.csv")
     print(res[res["Split"]=="test"][["Task","Model","Accuracy","F1_macro","F1_weighted","ROC_AUC"]].to_string(index=False))
 
+    # ---- Figure 7: regresion logistica con gradiente (convergencia, matriz de confusion, frontera) ----
+    set_plot_style()
+    fig7, ax7 = plt.subplots(1, 3, figsize=(18, 5))
+    ax = ax7[0]
+    ax.plot(range(1, len(log_gd.loss_history_) + 1), log_gd.loss_history_, color="#4C72B0")
+    ax.axhline(log_gd.loss_history_[-1], color="gray", linestyle=":", linewidth=1)
+    ax.set_xscale("log")
+    ax.set_title(f"A) Descenso de gradiente (Nesterov): perdida por iteracion\n{log_gd.n_iter_} iteraciones, perdida final {log_gd.loss_history_[-1]:.4f}")
+    ax.set_xlabel("Iteracion (escala log)"); ax.set_ylabel("Entropia cruzada + L2"); ax.grid(alpha=0.3)
+
+    cm_gd = confusion_matrix(yb_te, log_gd.predict(Xb_te), labels=[0, 1])
+    im = plot_confusion_es(ax7[1], cm_gd, "B) Matriz de confusion - Logistica con gradiente (prueba)")
+
+    pca = PCA(n_components=2, random_state=RANDOM_STATE)
+    Xtr2 = pca.fit_transform(Xb_tr); Xte2 = pca.transform(Xb_te)
+    xx, yy = np.meshgrid(np.linspace(Xtr2[:, 0].min() - 1, Xtr2[:, 0].max() + 1, 200),
+                         np.linspace(Xtr2[:, 1].min() - 1, Xtr2[:, 1].max() + 1, 200))
+    Z = log_gd.predict(pca.inverse_transform(np.c_[xx.ravel(), yy.ravel()])).reshape(xx.shape)
+    ax = ax7[2]
+    ax.contourf(xx, yy, Z, alpha=0.25, cmap="RdYlBu")
+    ax.scatter(Xte2[yb_te == 0, 0], Xte2[yb_te == 0, 1], s=8, c="#4C72B0", alpha=0.45, label="No deserta")
+    ax.scatter(Xte2[yb_te == 1, 0], Xte2[yb_te == 1, 1], s=10, c="#C44E52", alpha=0.55, label="Deserta")
+    ax.set_title("C) Frontera de decision (proyeccion PCA 2D, puntos de prueba)")
+    ax.set_xlabel("Componente principal 1"); ax.set_ylabel("Componente principal 2")
+    ax.legend(fontsize=8, loc="best"); ax.grid(alpha=0.2)
+    fig7.suptitle("Figura 7 - Modulo 3: Regresion logistica binaria con gradiente explicito (NumPy)", fontsize=13, y=1.02)
+    fig7.tight_layout()
+    fig7.savefig(FIG_DIR / "fig7_modulo3_logistica_gradiente.png", dpi=300, bbox_inches="tight")
+    plt.close(fig7)
+
     # ---- Figure 3 ----
     set_plot_style()
     fig, axes = plt.subplots(1, 3, figsize=(18, 5))
@@ -187,5 +246,5 @@ def run_module3(bundle):
     plt.show()
     plt.close(fig)
 
-    artifacts.update({"log_bin":log_bin, "soft_sk":soft_sk, "soft_np":soft_np, "pre_bin":pre_b, "pre_multi":pre_m, "cm_map": cm_map, "softmax_history": hist})
+    artifacts.update({"log_bin":log_bin, "log_gd":log_gd, "soft_sk":soft_sk, "soft_np":soft_np, "pre_bin":pre_b, "pre_multi":pre_m, "cm_map": cm_map, "softmax_history": hist})
     return res, artifacts

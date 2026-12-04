@@ -235,6 +235,7 @@ Los cuatro modelos lineales rinden casi igual y la brecha train–test es de 0,0
 | Modelo | Accuracy | Recall (desertor) | F1 (desertor) | ROC-AUC | F1 train |
 |---|---|---|---|---|---|
 | **Regresión logística** | **0,918** | **0,773** | **0,806** | **0,960** | 0,796 |
+| Regresión logística con gradiente explícito (NumPy) | 0,918 | 0,773 | 0,806 | 0,960 | 0,795 |
 | SVM lineal | 0,916 | 0,770 | 0,802 | 0,960 | 0,796 |
 | SVM RBF (C = 1, γ = 0,01, GridSearch) | 0,918 | 0,753 | 0,801 | 0,957 | 0,804 |
 | Gradient Boosting | 0,914 | 0,750 | 0,794 | 0,956 | 0,855 |
@@ -253,8 +254,21 @@ Interpretación:
 - Los modelos sencillos tienen la menor brecha train–test (F1: 0,003 a 0,011); los de árboles, la mayor.
 
 ![Fig. 4](outputs/figures/fig4_modulo4_svm_campanas_y_soportes.png)
+![Fig. 8](outputs/figures/fig8_modulo4_matrices_confusion_svm.png)
 ![Fig. 5](outputs/figures/fig5_modulo5_arboles_y_ensambles.png)
 ![Fig. 6](outputs/figures/fig6_modulo6_auditoria_global.png)
+
+**Regresión logística con gradiente explícito (`src/logreg_gradient.py`).** Además de `LogisticRegression` de scikit-learn, se programó el entrenamiento a mano en NumPy: descenso de gradiente por lotes sobre la entropía cruzada con penalización L2 (mismo `C = 1` que scikit-learn), con gradiente `Xᵀ(p − y)/n + w/(C·n)`. Los atributos casi colineales (por ejemplo `gpa_momentum = sem2_gpa − sem1_gpa`) vuelven el problema muy mal condicionado, y el descenso simple avanza muy lento por las direcciones planas; por eso se usa el **momento de Nesterov** (sigue siendo descenso de gradiente) con paso 1/L. Converge en 1.986 iteraciones. Resultados en prueba: accuracy 0,918, recall 0,773, F1 0,806 y ROC-AUC 0,960; la matriz de confusión (Fig. 7B) es TN = 1.347, FP = 57, FN = 90, TP = 306.
+
+| Comparación con scikit-learn | Pérdida final | Máx. dif. de coeficientes | Máx. dif. de probabilidad (prueba) |
+|---|---|---|---|
+| Gradiente NumPy | 0,204138 | — | — |
+| scikit-learn con tolerancia estricta (1e-10) | 0,204138 | 0,000085 | 0,000011 |
+| scikit-learn con configuración por defecto | 0,204168 | 0,283 | 0,0136 |
+
+El gradiente a mano alcanza el mismo mínimo que scikit-learn con tolerancia estricta. La configuración por defecto se detiene un poco antes (pérdida 3·10⁻⁵ mayor) y por eso sus coeficientes difieren en las direcciones colineales; aun así las predicciones coinciden en el 100 % de los estudiantes de prueba y la accuracy es idéntica. La curva de pérdida (Fig. 7A) **no es monótona**: es normal con momento, que sobrepasa el mínimo y oscila antes de asentarse. La frontera de decisión (Fig. 7C) se proyecta con PCA a 2D y es solo una aproximación (§8, punto 8).
+
+![Fig. 7](outputs/figures/fig7_modulo3_logistica_gradiente.png)
 
 **Variables más influyentes (Gradient Boosting):** `sem2_gpa` concentra 57 % de la importancia, seguida de `attendance_pct` (9,5 %), `sem1_gpa` (8,9 %), `study_per_stress` (6,4 %) y `work_study_ratio` (6,0 %). Random Forest reparte más: `sem2_gpa` 16,1 %, `sem1_gpa` 11,2 %.
 
@@ -340,7 +354,7 @@ python -c "from src.ingest import ingest; print(ingest())"   # ingesta (descarga
 python main.py                  # todo: ingesta → EDA → ablación → módulos 1–6
 python main.py --eda-only       # solo ingesta, partición y EDA
 python main.py --skip-ablation  # omite la ablación de atributos
-python -m pytest                # 25 pruebas
+python -m pytest                # 27 pruebas
 ```
 
 - Semilla global `RANDOM_STATE = 42` (`src/config.py`).
@@ -361,6 +375,21 @@ python -m pytest                # 25 pruebas
 | Fase 5.2: pipeline categórico y `ColumnTransformer` | `src/pipelines.py::build_preprocessor` (§5) |
 | Entregable 1: documento técnico (métricas RMSE/MAE, EDA, negocio) | este archivo |
 | Entregable 2: código fuente modular | `src/`, `main.py`, `tests/` |
+
+## 12. Mapa de cumplimiento del Proyecto RDA-2/RDA-3 (parte grupal)
+
+| Requisito del enunciado | Dónde está |
+|---|---|
+| Definición del dataset (se pueden añadir atributos) | §4.2: seis atributos propios en `src/transformers.py` |
+| Preprocesamiento por modelo | `src/pipelines.py` (§5); escalado solo en modelos sensibles a escala |
+| Regresión logística optimizando pesos mediante gradiente | `src/logreg_gradient.py` (§6.2); además el softmax en NumPy (§6.4) y `SGDClassifier(loss="log_loss")` |
+| Clasificador SVM con kernel lineal o RBF | `src/module4_svm.py` (§6.2): lineal, RBF óptimo y RBF sobreajustado |
+| Si el modelo es numérico: regresión lineal con gradiente y SVR/SGD | `src/module1_regression.py` (§6.1): ecuación normal, `SGDRegressor`, Ridge, Lasso y ElasticNet |
+| Matriz de confusión y accuracy | Fig. 7B (logística con gradiente), Fig. 8 (SVM) y Fig. 3 (tres clases); `outputs/tables/module6_global_binary_test.csv` |
+| Visualización de la frontera de decisión | Fig. 7C (logística), Fig. 4 (SVM) y Fig. 5 (árboles); proyección PCA 2D |
+| Validación cruzada para optimizar parámetros | `GridSearchCV` con `cv = 5` en SVM y árboles, con el preprocesador dentro del `Pipeline`; ablación de atributos con 5 folds (§4.3) |
+
+> El enunciado indica que la parte de mini-proyectos es **individual**; no forma parte de este documento.
 
 ## Referencias
 

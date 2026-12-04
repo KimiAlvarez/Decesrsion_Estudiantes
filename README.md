@@ -15,7 +15,7 @@ pip install -r requirements-dev.txt
 python main.py                     # ingesta -> EDA -> ablacion -> modulos 1-6 (~4-6 min, 2 nucleos)
 python main.py --eda-only          # solo ingesta, particion y EDA
 python main.py --skip-ablation     # omite la ablacion de atributos
-python -m pytest                   # 25 pruebas
+python -m pytest                   # 27 pruebas
 ```
 
 ## Flujo del pipeline
@@ -36,9 +36,10 @@ ingest() -> particion maestra 70/15/15 -> EDA (solo train) -> Pipeline numerico 
 | `src/eda.py` | **Fase 3**: EDA solo sobre train -> `outputs/figures/eda_*.png`, `outputs/eda_hallazgos.md`. |
 | `src/transformers.py` | **Fase 4.2**: transformadores propios (`BaseEstimator` + `TransformerMixin`). |
 | `src/pipelines.py` | **Fase 5**: pipeline numerico, categorico y `ColumnTransformer`. |
+| `src/logreg_gradient.py` | Regresion logistica binaria con **descenso de gradiente** a mano (NumPy, momento de Nesterov), usada en el modulo 3. |
 | `src/feature_ablation.py` | Valor predictivo de los atributos propios (CV sobre train). |
 | `src/module1..6_*.py` | Regresion, aumento de datos, logistica/softmax, SVM, arboles y ensambles, auditoria global. |
-| `tests/` | Pruebas de transformadores, pipelines (incluye fuga de datos) e ingesta. |
+| `tests/` | Pruebas de transformadores, pipelines (incluye fuga de datos), ingesta y regresion logistica con gradiente. |
 | `data/dataset.csv` | Copia local (cache) del dataset; se regenera con `ingest()`. |
 | `archive.zip` | Descarga original de Kaggle, usada como respaldo sin conexion. |
 | `outputs/tables`, `outputs/figures` | Metricas (CSV) y graficas generadas por `main.py`. |

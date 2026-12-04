@@ -11,12 +11,13 @@ import matplotlib.pyplot as plt
 from sklearn.svm import SVC
 from sklearn.model_selection import GridSearchCV
 from sklearn.decomposition import PCA
+from sklearn.metrics import confusion_matrix
 
 from .config import TABLE_DIR, FIG_DIR, RANDOM_STATE, SVM_OVERFIT_GAMMA, SVM_OVERFIT_C
 from .data_prep import make_preprocessor
 from .pipelines import with_model
 from .metrics import classification_metrics
-from .utils import save_table, print_header, set_plot_style
+from .utils import save_table, print_header, set_plot_style, plot_confusion_es
 
 
 def run_module4(bundle):
@@ -119,6 +120,19 @@ def run_module4(bundle):
     fig.savefig(FIG_DIR / "fig4_modulo4_svm_campanas_y_soportes.png", dpi=300, bbox_inches="tight")
     plt.show()
     plt.close(fig)
+
+    # ---- Figure 8: matrices de confusion de los SVM (conjunto de prueba) ----
+    fig8, ax8 = plt.subplots(1, 3, figsize=(17, 5))
+    for ax, mdl, title in [
+        (ax8[0], svm_lin, "A) SVM lineal"),
+        (ax8[1], best, f"B) SVM RBF optimo (C={best_params['C']}, gamma={best_params['gamma']})"),
+        (ax8[2], svm_over, f"C) SVM RBF sobreajustado (gamma={SVM_OVERFIT_GAMMA}, C={SVM_OVERFIT_C})"),
+    ]:
+        plot_confusion_es(ax, confusion_matrix(yte, mdl.predict(Xte), labels=[0, 1]), title)
+    fig8.suptitle("Figura 8 - Modulo 4: matrices de confusion de los SVM (prueba)", fontsize=13, y=1.02)
+    fig8.tight_layout()
+    fig8.savefig(FIG_DIR / "fig8_modulo4_matrices_confusion_svm.png", dpi=300, bbox_inches="tight")
+    plt.close(fig8)
 
     artifacts["audit"] = audit_df
     return res, artifacts

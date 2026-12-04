@@ -54,7 +54,13 @@ def smote_oversample(X: np.ndarray, y: np.ndarray, minority_label=1, k=SMOTE_K, 
     X_min = X[minority_idx]
     nn = NearestNeighbors(n_neighbors=k_eff + 1)
     nn.fit(X_min)
-    neigh_ind = nn.kneighbors(X_min, return_distance=False)[:, 1:]
+    # np.asarray: kneighbors devuelve un ndarray cuando return_distance=False (evita falsos
+    # avisos de tipo en el editor al indexar).
+    idx = np.asarray(nn.kneighbors(X_min, return_distance=False))
+    # Se descarta el propio punto por su indice, no por posicion: con puntos duplicados
+    # el primer vecino puede ser otra copia y [:, 1:] dejaria al propio punto como "vecino".
+    not_self = idx != np.arange(n_min)[:, None]
+    neigh_ind = np.array([row[mask][:k_eff] for row, mask in zip(idx, not_self)])
     synth = []
     for _ in range(n_generate):
         i = rng.integers(0, n_min)
