@@ -100,9 +100,12 @@ def run_eda(bundle) -> dict:
     z = (num_all - num_all.mean()) / num_all.std()
     order = summary["pct_outliers_IQR"].sort_values().index.tolist()
     fig, ax = plt.subplots(figsize=(11, 7))
-    ax.boxplot([z[c].values for c in order], vert=False, labels=order, whis=1.5,
+    positions = range(1, len(order) + 1)
+    ax.boxplot([z[c].values for c in order], vert=False, positions=positions, whis=1.5,
                flierprops=dict(marker=".", markersize=2.5, markerfacecolor=RED, markeredgecolor=RED, alpha=0.5),
                boxprops=dict(color=BLUE), medianprops=dict(color="orange"))
+    ax.set_yticks(list(positions))
+    ax.set_yticklabels(order)
     for i, c in enumerate(order, start=1):
         ax.text(z[c].max() + 0.2, i, f"{summary.loc[c, 'pct_outliers_IQR']:.1f}%", va="center", fontsize=7)
     ax.set_xlabel("valor estandarizado (z-score)")
